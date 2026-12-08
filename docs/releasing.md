@@ -19,6 +19,10 @@ metadata and licenses, runs Ruff and package tests against an installed wheel,
 and installs each distribution into a separate fresh consumer environment.
 Optional database/service integrations require their documented fixtures.
 
+CI builds and tests the distributions on Ubuntu. The macOS job installs the
+same validated wheel and checks its version, imports, and plugin entry points. It
+also tests archive restoration, file permissions, and catalog operations.
+
 Publish any newly required SDK version before the plugin. Compatible Core or SDK
 updates alone do not require a plugin release. The operator extra also requires the released `toolframe-core` package. The coordinated order and native CLI channels are documented in
 [Toolframe's release guide](https://github.com/toolframe/toolframe-core/blob/main/docs/releasing.md).
@@ -51,9 +55,10 @@ sibling owner where the workflow exposes that variable.
 
 After the release commit and matching tag are available remotely, manually run
 `publish.yml` at the matching `v<project.version>` tag to publish to PyPI.
-A branch or mismatched tag is rejected. Downloaded files are the artifacts from
-that run; the publishing job does not rebuild them. Published files cannot be
-replaced under the same version.
+The workflow checks the tag against the package version. It publishes the Ubuntu
+wheel and sdist from the same run after package CI, both SDK compatibility checks
+and both Core maintenance checks pass. Changes to a published file require a
+new version.
 
 After PyPI publication, verify a clean installation:
 
