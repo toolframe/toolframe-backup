@@ -20,8 +20,11 @@ Verify stopped-state eligibility, the actual Core lock and restored application,
 Dashboard and client flows separately through an installed application. Package tests
 do not establish remote-store or air-gap support.
 
-The compatibility workflow tests the same wheel with the minimum and newest
-supported SDK. Its separate operator checks exercise Core 0.7.0 and the newest
-supported Core through the public CLI: a running application refuses backup,
-while a cleanly stopped application can be backed up, verified, restored and
-restarted. These checks also run before package publication.
+Package CI passes its Ubuntu-built wheel to the minimum and latest supported SDK
+checks. Changes to the maintenance code, its tests or package and CI configuration
+also test the wheel with Core 0.7.0 and the newest supported Core. The CLI must
+refuse backup for a running application and successfully back up, verify,
+restore and restart a stopped application.
+
+The weekly check builds one wheel and exercises the latest supported SDK and
+Core. Manual compatibility runs and publication test both ends of each range.

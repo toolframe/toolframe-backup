@@ -1,35 +1,63 @@
 name: SDK compatibility
 
 on:
-  pull_request:
-  push:
-    branches: [main]
   schedule:
-    - cron: '17 4 * * *'
+    - cron: '23 6 * * 2'
   workflow_dispatch:
   workflow_call:
+    inputs:
+      wheel-artifact:
+        description: Package artifact from this workflow run containing the validated wheel
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
-  wheel:
-    name: Build the shared plugin wheel
+  prepare:
+    name: Select compatibility checks and wheel
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      artifact: ${{ inputs.wheel-artifact || 'compatibility-wheel' }}
+      endpoints: ${{ github.event_name == 'schedule' && '["latest"]' || '["minimum", "latest"]' }}
+      operator: ${{ steps.scope.outputs.operator }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+          fetch-depth: 0
+      - name: Select Core maintenance checks
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        shell: bash
+        run: |
+          operator=true
+          if [[ -n "$BASE_SHA" ]] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null && \
+             git diff --quiet "$BASE_SHA" HEAD -- \
+               src tests scripts .github/workflows pyproject.toml uv.lock \
+               ':(exclude)src/toolframe_backup/docs/**' ':(exclude)src/toolframe_backup/page.py' \
+               ':(exclude)src/toolframe_backup/plugin.py' ':(exclude)src/toolframe_backup/service.py' \
+               ':(exclude)tests/test_page.py' ':(exclude)tests/test_plugin.py'; then
+            operator=false
+          fi
+          echo "operator=$operator" >> "$GITHUB_OUTPUT"
+      - if: inputs.wheel-artifact == ''
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.14.7'
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - if: inputs.wheel-artifact == ''
+        uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           version: '0.12.8'
           enable-cache: false
-      - run: uv build --no-sources --wheel --out-dir build/compatibility-wheel
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - name: Build the standalone compatibility wheel
+        if: inputs.wheel-artifact == ''
+        run: uv build --no-sources --wheel --out-dir build/compatibility-wheel
+      - if: inputs.wheel-artifact == ''
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: compatibility-wheel
           path: build/compatibility-wheel/*.whl
@@ -38,13 +66,13 @@ jobs:
 
   compatibility:
     name: SDK ${{ matrix.sdk }}
-    needs: wheel
+    needs: prepare
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        sdk: [minimum, latest]
+        sdk: ${{ fromJSON(needs.prepare.outputs.endpoints) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,12 +86,13 @@ jobs:
           enable-cache: false
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: compatibility-wheel
+          name: ${{ needs.prepare.outputs.artifact }}
           path: build/compatibility-wheel
       - name: Select the unchanged wheel
         id: wheels
         shell: bash
         run: |
+          shopt -s nullglob
           plugin=(build/compatibility-wheel/toolframe_backup-*.whl)
           test "${#plugin[@]}" = 1
           echo "plugin=${plugin[0]}" >> "$GITHUB_OUTPUT"
@@ -73,6 +102,20 @@ jobs:
           mode: ${{ matrix.sdk }}
           wheel: ${{ steps.wheels.outputs.plugin }}
           output: build/compatibility-${{ matrix.sdk }}
+      - name: Require passing package tests for this SDK
+        env:
+          JUNIT_REPORT: build/compatibility-${{ matrix.sdk }}/pytest.xml
+        run: |
+          python - <<'PY'
+          import os
+          from xml.etree import ElementTree
+
+          report = ElementTree.parse(os.environ["JUNIT_REPORT"])
+          if report.find(".//testcase/failure") is not None or report.find(".//testcase/error") is not None:
+              raise SystemExit("Package tests failed for this SDK")
+          if not any(case.find("skipped") is None for case in report.iter("testcase")):
+              raise SystemExit("No package test passed for this SDK")
+          PY
       - name: Retain compatibility evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -85,8 +128,9 @@ jobs:
           retention-days: 14
 
   operator:
+    if: needs.prepare.outputs.operator == 'true'
     name: Core maintenance ${{ matrix.core }}
-    needs: wheel
+    needs: prepare
     runs-on: ubuntu-24.04
     # Keep the process inventory limited to this disposable test application.
     container: python:3.14.7-bookworm
@@ -94,7 +138,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        core: [minimum, latest]
+        core: ${{ fromJSON(needs.prepare.outputs.endpoints) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -107,20 +151,23 @@ jobs:
           enable-cache: false
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: compatibility-wheel
+          name: ${{ needs.prepare.outputs.artifact }}
           path: build/compatibility-wheel
       - name: Exercise the public maintenance contract
         shell: bash
         env:
           CORE_ENDPOINT: ${{ matrix.core }}
         run: |
-          requirement='toolframe-core>=0.7,<1'
+          shopt -s nullglob
+          plugin=(build/compatibility-wheel/toolframe_backup-*.whl)
+          test "${#plugin[@]}" = 1
+          core=()
           if [[ "$CORE_ENDPOINT" == minimum ]]; then
-            requirement='toolframe-core==0.7.0'
+            core+=(toolframe-core==0.7.0)
           fi
           uv venv build/operator-runtime
-          uv pip install --python build/operator-runtime/bin/python \
-            build/compatibility-wheel/*.whl "$requirement"
+          uv pip install --no-sources --python build/operator-runtime/bin/python \
+            "${plugin[0]}[operator]" "${core[@]}"
           build/operator-runtime/bin/python -I scripts/check_core_compatibility.py \
             --output build/operator-evidence
       - name: Retain operator evidence

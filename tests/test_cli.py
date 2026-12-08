@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import builtins
 import json
-import os
 import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 
@@ -90,18 +88,14 @@ def test_verify_restore_and_list_do_not_import_core_or_runtime(
         _safe_output(capsys)
 
 
-def test_cli_module_is_usable_in_a_fresh_process(backup_factory):
+def test_cli_module_is_usable_in_a_fresh_process(backup_factory, tmp_path):
     path = backup_factory()
-    environment = {
-        **os.environ,
-        "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src"),
-    }
     result = subprocess.run(
-        [sys.executable, "-m", "toolframe_backup.cli", "verify", str(path)],
+        [sys.executable, "-I", "-m", "toolframe_backup.cli", "verify", str(path)],
         check=False,
         capture_output=True,
         text=True,
-        env=environment,
+        cwd=tmp_path,
     )
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["verified"] is True
