@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON = "3.14.7"
 CONSUMER_CHECK = """
-import importlib, importlib.metadata as m, json, pathlib, sys, urllib.parse
+import importlib, importlib.metadata as m, json, pathlib, subprocess, sys, urllib.parse
 name, version, artifact = sys.argv[1:]
 assert m.version(name) == version
 distribution = m.distribution(name)
@@ -27,9 +27,10 @@ assert not direct.get('dir_info', {}).get('editable', False)
 module = importlib.import_module(name.replace('-', '_'))
 location = pathlib.Path(module.__file__).resolve()
 assert location.is_relative_to(pathlib.Path(sys.prefix).resolve())
-for entry in distribution.entry_points:
-    if entry.group == "toolframe.plugins":
-        entry.load()
+plugin, = distribution.entry_points.select(group="toolframe.plugins")
+assert plugin.load().id == plugin.name == "backup"
+cli = pathlib.Path(sys.executable).with_name("toolframe-backup")
+assert subprocess.check_output([cli, "--version"], text=True).strip() == version
 print(json.dumps({'name': name, 'version': version, 'module': str(location),
                   'entry_points': len(distribution.entry_points)}))
 """
@@ -136,6 +137,9 @@ def main():
                 "tests/test_archive.py",
                 "tests/test_archive_security.py",
                 "tests/test_catalog.py",
+                "tests/test_environments.py::test_real_uv_restore_console_script_uses_final_home",
+                "tests/test_environments.py::test_failed_hydration_rolls_back_new_home_while_guard_held",
+                "tests/test_environment_uri_paths.py::test_real_uv_offline_restore_encodes_uri_but_preserves_filesystem_path",
             )
             return
 

@@ -20,8 +20,9 @@ and installs each distribution into a separate fresh consumer environment.
 Optional database/service integrations require their documented fixtures.
 
 CI builds and tests the distributions on Ubuntu. The macOS job installs the
-same validated wheel and checks its version, imports, and plugin entry points. It
-also tests archive restoration, file permissions, and catalog operations.
+same validated wheel and checks the Backup plugin and command-line entry points.
+It tests archive permissions and catalog operations, restores executable uv
+environments offline, and verifies that rollback holds the recovery lock.
 
 Publish any newly required SDK version before the plugin. Compatible Core or SDK
 updates alone do not require a plugin release. The operator extra also requires the released `toolframe-core` package. The coordinated order and native CLI channels are documented in
