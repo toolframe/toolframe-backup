@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    outputs:
+      distribution-sha256:
+        description: SHA-256 hashes of the validated wheel and source distribution
+        value: ${{ jobs.validate.outputs.distribution-sha256 }}
 
 permissions:
   contents: read
@@ -14,6 +18,8 @@ jobs:
   validate:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    outputs:
+      distribution-sha256: ${{ steps.distributions.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,6 +32,7 @@ jobs:
           version: '0.12.8'
           enable-cache: false
       - name: Test and install wheel and source distribution
+        id: distributions
         run: >-
           python scripts/validate_release.py --output dist/validated --pypi-selections build/pypi
           ${{ (github.event_name == 'pull_request' ||
