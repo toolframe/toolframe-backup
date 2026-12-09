@@ -27,9 +27,16 @@ jobs:
           enable-cache: false
       - name: Test and install wheel and source distribution
         run: >-
-          python scripts/validate_release.py --output dist/validated
+          python scripts/validate_release.py --output dist/validated --pypi-selections build/pypi
           ${{ (github.event_name == 'pull_request' ||
             (github.event_name == 'push' && github.ref == 'refs/heads/main')) && '--skip-lint' || '' }}
+      - name: Retain the selected worker and operator dependencies
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: toolframe-pypi-selections
+          path: build/pypi/
+          if-no-files-found: error
+          retention-days: 14
       - name: Retain only validated distributions
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -58,11 +65,17 @@ jobs:
         with:
           name: python-dist-ubuntu-24.04
           path: dist/validated
+      - name: Download the dependency versions and files selected on Ubuntu
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: toolframe-pypi-selections
+          path: build/pypi
       - name: Verify the Ubuntu-built wheel
-        run: python scripts/validate_release.py --check-wheel dist/validated
+        run: python scripts/validate_release.py --check-wheel dist/validated --pypi-selections build/pypi
 
   compatibility:
     needs: validate
     uses: ./.github/workflows/compatibility.yml
     with:
       wheel-artifact: python-dist-ubuntu-24.04
+      selection-artifact: toolframe-pypi-selections
