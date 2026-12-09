@@ -3,21 +3,30 @@
 The distribution name is `toolframe-backup`. The version is defined in `pyproject.toml`.
 Release tags must exactly match `v<project.version>`. Ordinary CI never uploads
 packages. The manual `publish.yml` workflow reruns validation and publishes only
-artifacts produced by that successful run.
+the wheel and sdist whose filenames and SHA-256 hashes match that run's
+validation output.
 
 ## Validate
 
 Run from the repository with Python 3.14.7 and uv 0.12.8:
 
 ```sh
-python3.14 scripts/validate_release.py --output build/release-dist
+python3.14 scripts/validate_release.py --output build/release-dist --pypi-selections build/pypi
 ```
 
-The output must be new or empty. Before dependencies are published, append
-`--wheelhouse /path/to/matching-wheels`. The check builds wheel and sdist, checks
-metadata and licenses, runs Ruff and package tests against an installed wheel,
-and installs each distribution into a separate fresh consumer environment.
+Both output directories must be new or empty. To test local pre-publication
+wheels, use `--wheelhouse /path/to/matching-wheels` in place of `--pypi-selections`.
+The check builds the wheel and sdist, verifies metadata and licenses, runs Ruff
+and package tests, and installs each distribution in a fresh consumer environment.
 Optional database/service integrations require their documented fixtures.
+
+The CI artifact `toolframe-pypi-selections` contains separate `worker-latest` and
+`operator-latest` selections. Each `selection.json` records the candidate digest
+and the published dependency versions, wheel filenames, URLs and SHA-256 hashes.
+The worker resolves its SDK independently. The operator resolves an SDK compatible
+with Core's declared requirements. The macOS and compatibility jobs verify the
+same selections before installation. Minimum checks resolve the declared lower
+bound in their own environments.
 
 CI builds and tests the distributions on Ubuntu. The macOS job installs the
 same validated wheel and checks the Backup plugin and command-line entry points.

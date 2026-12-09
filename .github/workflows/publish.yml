@@ -52,6 +52,26 @@ jobs:
         with:
           name: python-dist-ubuntu-24.04
           path: dist/
+      - name: Match the downloads to the validated wheel and source distribution
+        env:
+          VALIDATED_SHA256: ${{ needs.validate.outputs.distribution-sha256 }}
+        run: |
+          python3 - <<'PYCODE'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          expected = json.loads(os.environ["VALIDATED_SHA256"])
+          files = list(Path("dist").iterdir())
+          if len(files) != 2 or {path.name for path in files} != expected.keys():
+              raise SystemExit("The downloaded file set differs from package validation")
+          for path in files:
+              if path.is_symlink() or not path.is_file():
+                  raise SystemExit(f"Expected a regular distribution file at {path}")
+              if hashlib.sha256(path.read_bytes()).hexdigest() != expected[path.name]:
+                  raise SystemExit(f"SHA-256 mismatch for {path}")
+          PYCODE
       - uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
         with:
           packages-dir: dist/

@@ -1,13 +1,10 @@
 # Development and verification
 
-Place the immutable matching Toolframe wheel set, including SDK, Core and their
-prerequisites, in `build/wheelhouse/` before syncing. The Core wheel must provide the public
-maintenance helpers used above. This library omits a committed `uv.lock` and
-sibling source pins; development resolves dependencies from supplied or published
-wheels.
+Resolve the supported SDK and Core from PyPI for a new development environment.
+Core supplies the public maintenance helpers used by the operator CLI.
 
 ```sh
-uv sync --no-sources --find-links ./build/wheelhouse --extra operator --extra ui --group dev
+uv sync --no-sources --upgrade --prerelease disallow --extra operator --extra ui --group dev
 uv run --no-sync pytest
 uv run --no-sync ruff check .
 uv run --no-sync ruff format --check .

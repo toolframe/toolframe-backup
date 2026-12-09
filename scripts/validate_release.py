@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import tomllib
@@ -51,6 +52,11 @@ def main():
     parser.add_argument(
         "--skip-lint", action="store_true", help="Ruff is covered by the calling CI"
     )
+    parser.add_argument(
+        "--pypi-selections",
+        type=Path,
+        help="Create published dependency selections with --output or reuse them with --check-wheel",
+    )
     parser.add_argument("--wheelhouse", action="append", type=Path, default=[])
     parser.add_argument("--release-ref", default="")
     args = parser.parse_args()
@@ -83,7 +89,48 @@ def main():
             run("uv", "venv", "--python", PYTHON, path)
             return path / "bin/python"
 
-        def check_consumer(name, artifact):
+        def constraints(role, wheel):
+            if args.pypi_selections is None:
+                return []
+            directory = args.pypi_selections.resolve() / (role + "-latest")
+            runner = [
+                "uv",
+                "run",
+                "--no-project",
+                "--python",
+                PYTHON,
+                "--with",
+                "packaging>=25",
+                "python",
+            ]
+            if args.output:
+                run(
+                    *runner,
+                    "scripts/select_dependencies.py",
+                    "--role",
+                    role,
+                    "--endpoint",
+                    "latest",
+                    "--wheel",
+                    wheel,
+                    "--output",
+                    directory,
+                )
+            bound = work / (role + "-constraints.txt")
+            run(
+                sys.executable,
+                "scripts/pypi_selection.py",
+                "verify",
+                "--directory",
+                directory,
+                "--candidate-wheel",
+                wheel,
+                "--wheel-constraints",
+                bound,
+            )
+            return ["--constraint", bound]
+
+        def check_consumer(name, artifact, dependencies):
             python = environment(name)
             run(
                 "uv",
@@ -93,6 +140,7 @@ def main():
                 python,
                 "--no-sources",
                 *links,
+                *dependencies,
                 artifact,
             )
             run("uv", "pip", "check", "--python", python)
@@ -114,7 +162,8 @@ def main():
                 parser.error(
                     "--check-wheel requires a directory containing exactly one wheel"
                 )
-            python = check_consumer("wheel-consumer", wheels[0])
+            worker = constraints("worker", wheels[0])
+            python = check_consumer("wheel-consumer", wheels[0], worker)
             run(
                 "uv",
                 "pip",
@@ -123,6 +172,7 @@ def main():
                 python,
                 "--no-sources",
                 *links,
+                *worker,
                 "pytest>=8,<10",
                 "pytest-asyncio>=1,<2",
             )
@@ -150,6 +200,8 @@ def main():
         run("uv", "build", "--no-sources", "--python", PYTHON, "--out-dir", dist, ROOT)
         (wheel,) = dist.glob("*.whl")
         (sdist,) = dist.glob("*.tar.gz")
+        worker = constraints("worker", wheel)
+        operator = constraints("operator", wheel)
         with zipfile.ZipFile(wheel) as bundle:
             names = bundle.namelist()
             metadata = BytesParser().parsebytes(
@@ -202,6 +254,7 @@ def main():
             python,
             "--no-sources",
             *links,
+            *operator,
             requirement,
             *development,
         )
@@ -218,21 +271,24 @@ def main():
             "no:cacheprovider",
         )
 
-        check_consumer("wheel-consumer", wheel)
-        check_consumer("sdist-consumer", sdist)
+        check_consumer("wheel-consumer", wheel, worker)
+        check_consumer("sdist-consumer", sdist, worker)
         output.mkdir(parents=True, exist_ok=True)
         for artifact in (wheel, sdist):
             shutil.copy2(artifact, output / artifact.name)
+        hashes = {
+            p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (wheel, sdist)
+        }
+        if github_output := os.environ.get("GITHUB_OUTPUT"):
+            with Path(github_output).open("a", encoding="utf-8") as stream:
+                print(f"sha256={json.dumps(hashes)}", file=stream)
         print(
             json.dumps(
                 {
                     "package": project["name"],
                     "version": project["version"],
                     "passed": True,
-                    "sha256": {
-                        p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-                        for p in (wheel, sdist)
-                    },
+                    "sha256": hashes,
                 },
                 indent=2,
             )
