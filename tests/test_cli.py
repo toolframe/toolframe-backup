@@ -45,6 +45,33 @@ def test_create_prints_only_safe_recovery_summary(
     assert "inventory" not in result
 
 
+@pytest.mark.usefixtures("backup_factory")
+def test_standalone_cli_uses_explicit_paths_with_catalog_overrides(
+    source_home, tmp_path, monkeypatch, capsys
+):
+    catalog = tmp_path / "catalog"
+    monkeypatch.setenv("TOOLFRAME_PLUGIN__BACKUP__DESTINATION", str(catalog))
+    monkeypatch.setenv("TOOLFRAME_PLUGIN__BACKUP__RETENTION_KEEP", "1")
+
+    archives = tmp_path / "cli-archives"
+    assert (
+        cli.main(["create", "--home", str(source_home), "--directory", str(archives)])
+        == 0
+    )
+    created, _ = _safe_output(capsys)
+    assert cli.main(["list", "--directory", str(archives)]) == 0
+    listed, _ = _safe_output(capsys)
+    assert [item["id"] for item in listed["backups"]] == [created["id"]]
+    assert listed["retention_keep"] == 10
+
+    archive = archives / f"backup-{created['id']}.zip"
+    new_home = tmp_path / "restored"
+    assert cli.main(["restore", str(archive), "--destination", str(new_home)]) == 0
+    restored_config = (new_home / "toolframe.toml").read_bytes()
+    assert restored_config == (source_home / "toolframe.toml").read_bytes()
+    assert not catalog.exists()
+
+
 @pytest.mark.parametrize("command", ["verify", "restore", "list"])
 def test_read_restore_and_list_print_no_payload_or_credentials(
     backup_factory, tmp_path, capsys, command
@@ -175,4 +202,4 @@ def test_version_is_available_without_an_application(capsys):
     with pytest.raises(SystemExit) as caught:
         cli.main(["--version"])
     assert caught.value.code == 0
-    assert capsys.readouterr().out.strip() == "0.2.2"
+    assert capsys.readouterr().out.strip() == "0.2.3"

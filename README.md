@@ -20,19 +20,22 @@ cleanly before creating an archive:
 
 ```sh
 uv venv --python 3.14
-uv pip install 'toolframe-backup[operator]>=0.2.2,<0.3'
-.venv/bin/toolframe-backup create --home ./app --directory ./backups
-.venv/bin/toolframe-backup list --directory ./backups
+uv pip install 'toolframe-backup[operator]>=0.2.3,<0.3'
+archive_dir="$(pwd -P)/backups"
+.venv/bin/toolframe-backup create --home ./app --directory "$archive_dir"
+.venv/bin/toolframe-backup list --directory "$archive_dir"
 ```
 
-Use the returned archive path with `verify` and `restore`; follow
-[backup and recovery](docs/operations.md) for exact commands and prerequisites.
+Use the returned ID to locate `backup-ID.zip` in the archive directory for
+`verify` and `restore`. See [backup and recovery](docs/operations.md) for exact
+commands and prerequisites.
 Restore requires a new destination and reconstructs recorded environments.
 
 **Limits:** archives are unencrypted and contain private keys, configuration and
-data. Local files and SQLite stores are supported; live applications, external
-SQL and remote attachments are rejected. Restore may need exact dependency wheels
-from the network; offline recovery requires a complete local wheelhouse.
+data. Backup captures in-home files and local SQLite stores from a stopped
+application. Back up files outside its home separately. Restore may need exact
+dependency wheels from the network. Offline recovery requires a complete local
+wheelhouse.
 
 ## Guides
 
