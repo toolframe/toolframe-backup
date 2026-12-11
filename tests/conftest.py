@@ -21,7 +21,7 @@ def source_home(tmp_path):
         ".toolframe/keys/auth/signing": b"PRIVATE-RECOVERY-KEY-DO-NOT-PRINT",
         ".toolframe/artifacts/plugin.whl": b"retained-captured-wheel",
         ".toolframe/journal-locks/lock.json": b'{"index_url":"https://secret:password@internal.invalid/simple"}',
-        ".toolframe/state/files-local/photo.png": b"photo-bytes",
+        ".toolframe/state/attachments/photo.png": b"photo-bytes",
     }
     for name, data in files.items():
         path = home / name

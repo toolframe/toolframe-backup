@@ -9,7 +9,7 @@ compiler or fetch browser libraries. Install the operator extra from PyPI:
 
 ```sh
 uv venv --python 3.14
-uv pip install 'toolframe-backup[operator]>=0.2.2,<0.3'
+uv pip install 'toolframe-backup[operator]>=0.2.3,<0.3'
 # Stop the application's host and workers cleanly before creating the archive.
 archive_dir="$(pwd -P)/backups"
 .venv/bin/toolframe-backup create --home ./app --directory "$archive_dir"
@@ -47,7 +47,7 @@ Core resolves the package from PyPI.
 
 ```toml
 [plugins.backup]
-source = "pypi:toolframe-backup>=0.2.2,<0.3"
+source = "pypi:toolframe-backup>=0.2.3,<0.3"
 enabled = true
 
 [plugins.backup.config]
