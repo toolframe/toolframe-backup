@@ -106,6 +106,7 @@ plugin = PluginDefinition(
             "destination": {
                 "type": "string",
                 "minLength": 1,
+                "x-toolframe-env": True,
                 "description": "Operator-configured absolute local directory with mode 0700.",
             },
             "retention_keep": {
@@ -113,6 +114,7 @@ plugin = PluginDefinition(
                 "minimum": 1,
                 "maximum": 1000,
                 "default": 10,
+                "x-toolframe-env": True,
             },
         },
         "required": ["destination"],

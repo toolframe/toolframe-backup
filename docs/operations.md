@@ -11,15 +11,24 @@ compiler or fetch browser libraries. Install the operator extra from PyPI:
 uv venv --python 3.14
 uv pip install 'toolframe-backup[operator]>=0.2.2,<0.3'
 # Stop the application's host and workers cleanly before creating the archive.
-.venv/bin/toolframe-backup create --home ./app --directory ./backups
-.venv/bin/toolframe-backup list --directory ./backups
-.venv/bin/toolframe-backup verify ./backups/backup-ID.zip
-.venv/bin/toolframe-backup restore ./backups/backup-ID.zip --destination ./recovered-app
+archive_dir="$(pwd -P)/backups"
+.venv/bin/toolframe-backup create --home ./app --directory "$archive_dir"
+.venv/bin/toolframe-backup list --directory "$archive_dir"
+.venv/bin/toolframe-backup verify "$archive_dir/backup-ID.zip"
+.venv/bin/toolframe-backup restore "$archive_dir/backup-ID.zip" --destination ./recovered-app
 # Optional local-only reconstruction (requires every exact-hash dependency locally):
-.venv/bin/toolframe-backup restore ./backups/backup-ID.zip --destination ./offline-recovered-app --offline --wheelhouse ./wheelhouse
+.venv/bin/toolframe-backup restore "$archive_dir/backup-ID.zip" --destination ./offline-recovered-app --offline --wheelhouse ./wheelhouse
 ```
 
 Replace `ID` and `PLAN_ID` with the values returned by the preceding commands.
+
+The standalone CLI takes its paths from the command line. `create --home`
+selects the stopped source application. For `create` and `list`, pass the
+catalog's effective absolute archive directory with `--directory`.
+`restore --destination` selects the new application home. These arguments are
+required even when the catalog has environment overrides. Standalone `list`
+reports its own default `retention_keep` of 10. The running catalog reports
+the configured count used for retention previews.
 
 The CLI prints nonsecret JSON summaries; errors use exit code 2 and interruption
 uses 130. New backup directories and restored directories have mode 0700. Archive
@@ -32,9 +41,9 @@ backslashes or control characters are rejected before staging.
 File URI wheel locators encode spaces, Unicode and URI delimiters such as `#`, `?`
 and `%`; direct wheel paths retain their filesystem spelling.
 
-To install the catalog in an existing application, declare the plugin and its
-required destination together in `app/toolframe.toml`. Core resolves the package
-from PyPI; replace the destination with your operator-owned absolute backup path:
+To install the catalog with TOML settings, declare the plugin in
+`app/toolframe.toml` and set `destination` to your absolute archive directory.
+Core resolves the package from PyPI.
 
 ```toml
 [plugins.backup]
@@ -54,15 +63,15 @@ toolframe-core --home ./app apply --plan-id PLAN_ID
 An installed Dashboard or MCP provider consumes the plugin's ordinary resources.
 Grant `backup.read` to catalog readers. Verification and retention actions require
 the built-in `system.plugins.manage` (Manage plugins) operator permission.
-See the [catalog guide](../src/toolframe_backup/docs/usage.md) for its service methods,
-verification records and explicit retention workflow.
+See the [catalog guide](../src/toolframe_backup/docs/usage.md) for environment
+overrides, service methods, verification records and the retention workflow.
 
 ## Support limits
 
 - Version 1 supports local in-home files and local SQLite stores accepted by Core's
   stopped maintenance inventory. Live or uncertain workers, pending recovery,
-  external SQL and external attachments are rejected by Core. S3 and other remote
-  archive destinations are not implemented.
+  and external SQL are rejected by Core. Back up asset directories outside the
+  source home separately. S3 and other remote archive destinations are not implemented.
 - Archives are **unencrypted** and contain private keys, configuration and database
   contents in their payloads. Store them in an operator-controlled local directory.
   The public manifest contains identity, hashes, store ownership, retained-key
@@ -84,9 +93,10 @@ verification records and explicit retention workflow.
   requires compatible exact-hash wheels and supports at most 100 distinct environments;
   source builds are disabled. Subprocess output is suppressed to protect credentials.
   A failed reconstruction removes only the new destination created by that restore.
-- A recovered clone retains the application ID and composition. Do not concurrently
-  run it with another copy using the same external identity. External state is outside
-  the supported recovery scope.
+- A recovered clone retains the application ID and composition. Supply its
+  deployment environment when restarting Core and point absolute asset paths at
+  the restored files. Run only one copy with a given external identity at a time.
+  External state is outside the supported recovery scope.
 - Atomic restoration is supported on macOS and Linux. Default limits are 10,000
   files, 512 MiB per payload file, 2 GiB total payload, 4 MiB manifest, 3 GiB archive,
   16 MiB protected environment payload and a maximum decompression ratio of 200.

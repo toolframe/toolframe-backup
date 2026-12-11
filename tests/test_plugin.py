@@ -47,6 +47,12 @@ async def runtime(tmp_path, monkeypatch):
     return destination, service
 
 
+def test_catalog_settings_declare_environment_overrides():
+    fields = plugin.config_schema["properties"]
+    assert fields["destination"]["x-toolframe-env"] is True
+    assert fields["retention_keep"]["x-toolframe-env"] is True
+
+
 def test_definition_has_ordinary_plugin_scoped_methods_and_read_only_mcp():
     assert plugin.id == "backup"
     assert plugin.kind == "business"

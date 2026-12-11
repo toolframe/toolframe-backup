@@ -5,14 +5,22 @@ operator CLI. Its Dashboard and read-only MCP tool inspect archives without
 copying a running application's files. The source application must be cleanly
 stopped while the CLI captures its public maintenance inventory.
 
-Install the plugin package in the application's environment and configure a
-fixed, absolute local backup directory through the application's plugin
-configuration:
+Set the catalog's absolute archive directory in the application's
+`toolframe.toml`.
 
 ```toml
 [plugins.backup.config]
 destination = "/srv/toolframe-backups"
 retention_keep = 10
+```
+
+With a Core version that supports `x-toolframe-env` and a Backup package that
+marks these fields, you can supply either setting in Core's environment. Each
+variable takes precedence over its corresponding TOML value.
+
+```sh
+export TOOLFRAME_PLUGIN__BACKUP__DESTINATION=/srv/toolframe-backups
+export TOOLFRAME_PLUGIN__BACKUP__RETENTION_KEEP=10
 ```
 
 The destination must belong to the operator, have mode `0700`, and have no
@@ -23,7 +31,9 @@ or arbitrary filesystem actions from Dashboard, MCP, or RPC clients. Only local
 filesystem destinations are supported; S3 and other external destinations are
 unimplemented.
 
-To capture an application, stop it using its ordinary shutdown flow, then run:
+To capture an application, stop it and pass the catalog's effective archive
+directory to the standalone CLI. Choose an archive directory outside the
+stopped application home.
 
 ```sh
 toolframe-backup create --home /srv/toolframe-app --directory /srv/toolframe-backups
