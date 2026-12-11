@@ -20,7 +20,7 @@ cleanly before creating an archive:
 
 ```sh
 uv venv --python 3.14
-uv pip install 'toolframe-backup[operator]>=0.2.2,<0.3'
+uv pip install 'toolframe-backup[operator]>=0.2.3,<0.3'
 archive_dir="$(pwd -P)/backups"
 .venv/bin/toolframe-backup create --home ./app --directory "$archive_dir"
 .venv/bin/toolframe-backup list --directory "$archive_dir"

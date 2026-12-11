@@ -14,9 +14,9 @@ destination = "/srv/toolframe-backups"
 retention_keep = 10
 ```
 
-With a Core version that supports `x-toolframe-env` and a Backup package that
-marks these fields, you can supply either setting in Core's environment. Each
-variable takes precedence over its corresponding TOML value.
+With Core 0.9.0 or later and Backup 0.2.3 or later, set either variable in
+Core's launch environment to override its corresponding TOML value. Restart
+Core after changing these variables.
 
 ```sh
 export TOOLFRAME_PLUGIN__BACKUP__DESTINATION=/srv/toolframe-backups
