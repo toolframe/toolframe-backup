@@ -13,6 +13,8 @@
 Create recovery archives of cleanly stopped Toolframe applications.
 A standalone CLI verifies and restores archives; the optional plugin adds a backup catalog.
 
+[Toolframe Docs](https://toolframe.github.io/toolframe-docs/) · [Back up and restore an app](https://toolframe.github.io/toolframe-docs/plugins/backup/)
+
 ## Quick start
 
 Use Python 3.14+ and the operator extra. Stop the application's host and workers
